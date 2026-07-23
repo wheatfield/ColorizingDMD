@@ -6333,6 +6333,19 @@ void Calc_Resize_Frame(void)
     GetClientRect(hWnd, &winrect);
     ScrW = winrect.right;
     ScrH = winrect.bottom;
+    // Measure the toolbar dialog's actual rendered bottom edge instead of assuming a fixed
+    // pixel height: hwTB is created after glfwInit() has already switched the process to
+    // per-monitor DPI awareness (GLFW does this internally), so it renders at its correctly
+    // DPI-scaled size - TOOLBAR_HEIGHT alone under-measures it at any scale above 100%.
+    int toolbarBottom = TOOLBAR_HEIGHT;
+    if (hwTB)
+    {
+        RECT tbRect;
+        GetWindowRect(hwTB, &tbRect);
+        POINT bottomRight = { tbRect.right, tbRect.bottom };
+        ScreenToClient(hWnd, &bottomRight);
+        toolbarBottom = bottomRight.y;
+    }
     NFrameToDraw = (int)((float)(ScrW - FRAME_STRIP_W_MARGIN) / (float)(256 + FRAME_STRIP_W_MARGIN)); // Calculate the number of frames to display in the strip
     FS_LMargin = (ScrW - (NFrameToDraw * (FRAME_STRIP_W_MARGIN + 256) + FRAME_STRIP_W_MARGIN)) / 2; // calculate the left and right margin in the strip
     if (MycRom.name[0])
@@ -6343,7 +6356,7 @@ void Calc_Resize_Frame(void)
             FS_LMargin = (ScrW - (NFrameToDraw * (FRAME_STRIP_W_MARGIN + 192) + FRAME_STRIP_W_MARGIN)) / 2; // calculate the left and right margin in the strip
         }
     }
-    int thei = winrect.bottom - (TOOLBAR_HEIGHT + 20) - FRAME_STRIP_HEIGHT - statusBarHeight - 20;
+    int thei = winrect.bottom - (toolbarBottom + 20) - FRAME_STRIP_HEIGHT - statusBarHeight - 20;
     int twid = winrect.right;
     int mul = 4;
     if (MycRom.name[0])
@@ -6382,7 +6395,7 @@ void Calc_Resize_Frame(void)
     ScrWframe = twid;
     ScrHframe = thei;
     int offsx = (winrect.right - twid) / 2;
-    int offsy = TOOLBAR_HEIGHT + 10 + (winrect.bottom - (TOOLBAR_HEIGHT + 20) - thei - FRAME_STRIP_HEIGHT) / 2;
+    int offsy = toolbarBottom + 10 + (winrect.bottom - (toolbarBottom + 20) - thei - FRAME_STRIP_HEIGHT) / 2;
     glfwSetWindowPos(glfwframe, offsx, offsy);
     SetViewport(glfwframe);
     glfwMakeContextCurrent(glfwframestrip);
@@ -6400,9 +6413,22 @@ void Calc_Resize_Sprite(void)
     GetClientRect(hSprites, &winrect);
     ScrW2 = winrect.right;
     ScrH2 = winrect.bottom;
+    // Measure the toolbar dialog's actual rendered bottom edge instead of assuming a fixed
+    // pixel height: hwTB2 is created after glfwInit() has already switched the process to
+    // per-monitor DPI awareness (GLFW does this internally), so it renders at its correctly
+    // DPI-scaled size - TOOLBAR_HEIGHT alone under-measures it at any scale above 100%.
+    int toolbarBottom = TOOLBAR_HEIGHT;
+    if (hwTB2)
+    {
+        RECT tbRect;
+        GetWindowRect(hwTB2, &tbRect);
+        POINT bottomRight = { tbRect.right, tbRect.bottom };
+        ScreenToClient(hSprites, &bottomRight);
+        toolbarBottom = bottomRight.y;
+    }
     NSpriteToDraw = (int)((float)(ScrW2 - FRAME_STRIP_W_MARGIN) / (float)(MAX_SPRITE_WIDTH + FRAME_STRIP_W_MARGIN)); // Calculate the number of frames to display in the strip
     SS_LMargin = (ScrW2 - (NSpriteToDraw * (FRAME_STRIP_W_MARGIN + MAX_SPRITE_WIDTH) + FRAME_STRIP_W_MARGIN)) / 2; // calculate the left and right margin in the strip
-    int thei = winrect.bottom - (TOOLBAR_HEIGHT + 20) - FRAME_STRIP_HEIGHT2 - statusBarHeight - 20;
+    int thei = winrect.bottom - (toolbarBottom + 20) - FRAME_STRIP_HEIGHT2 - statusBarHeight - 20;
     int twid = winrect.right;
     float mul = 4;
     if (((float)twid / (float)thei) > mul) twid = (int)(thei * mul); else
@@ -6417,7 +6443,7 @@ void Calc_Resize_Sprite(void)
     ScrWsprite = twid;
     ScrHsprite = thei;
     int offsx = (winrect.right - twid) / 2;
-    int offsy = TOOLBAR_HEIGHT + 10 + (winrect.bottom - (TOOLBAR_HEIGHT + 20) - thei - FRAME_STRIP_HEIGHT2) / 2;
+    int offsy = toolbarBottom + 10 + (winrect.bottom - (toolbarBottom + 20) - thei - FRAME_STRIP_HEIGHT2) / 2;
     glfwSetWindowPos(glfwsprites, offsx, offsy);
     SetViewport(glfwsprites);
     glfwMakeContextCurrent(glfwspritestrip);
@@ -19820,6 +19846,19 @@ void Calc_Resize_BG(void)
     GetClientRect(hBG, &winrect);
     ScrW4 = winrect.right;
     ScrH4 = winrect.bottom;
+    // Measure the toolbar dialog's actual rendered bottom edge instead of assuming a fixed
+    // pixel height: hwTB4 is created after glfwInit() has already switched the process to
+    // per-monitor DPI awareness (GLFW does this internally), so it renders at its correctly
+    // DPI-scaled size - TOOLBAR_HEIGHT alone under-measures it at any scale above 100%.
+    int toolbarBottom = TOOLBAR_HEIGHT;
+    if (hwTB4)
+    {
+        RECT tbRect;
+        GetWindowRect(hwTB4, &tbRect);
+        POINT bottomRight = { tbRect.right, tbRect.bottom };
+        ScreenToClient(hBG, &bottomRight);
+        toolbarBottom = bottomRight.y;
+    }
     NBGToDraw = (int)((float)(ScrW4 - FRAME_STRIP_W_MARGIN) / (float)(256 + FRAME_STRIP_W_MARGIN)); // Calculate the number of BGs to display in the strip
     BS_LMargin = (ScrW4 - (NBGToDraw * (FRAME_STRIP_W_MARGIN + 256) + FRAME_STRIP_W_MARGIN)) / 2; // calculate the left and right margin in the strip
     if (MycRom.name[0])
@@ -19830,7 +19869,7 @@ void Calc_Resize_BG(void)
             BS_LMargin = (ScrW4 - (NBGToDraw * (FRAME_STRIP_W_MARGIN + 192) + FRAME_STRIP_W_MARGIN)) / 2; // calculate the left and right margin in the strip
         }
     }
-    int thei = winrect.bottom - (TOOLBAR_HEIGHT + 20) - FRAME_STRIP_HEIGHT - statusBarHeight - 20;
+    int thei = winrect.bottom - (toolbarBottom + 20) - FRAME_STRIP_HEIGHT - statusBarHeight - 20;
     int twid = winrect.right;
     int mul = 4;
     if (MycRom.name[0])
@@ -19869,7 +19908,7 @@ void Calc_Resize_BG(void)
     ScrWBG = twid;
     ScrHBG = thei;
     offset_BG_x = (winrect.right - twid) / 2;
-    offset_BG_y = TOOLBAR_HEIGHT + 10 + (winrect.bottom - (TOOLBAR_HEIGHT + 20) - thei - FRAME_STRIP_HEIGHT) / 2;
+    offset_BG_y = toolbarBottom + 10 + (winrect.bottom - (toolbarBottom + 20) - thei - FRAME_STRIP_HEIGHT) / 2;
     glfwSetWindowPos(glfwBG, offset_BG_x, offset_BG_y);
     SetViewport(glfwBG);
     glfwMakeContextCurrent(glfwBGstrip);
