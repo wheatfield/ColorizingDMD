@@ -6434,9 +6434,22 @@ void Calc_Resize_Image(void)
     RECT winrect;
     GetClientRect(hImages, &winrect);
     ScrW3 = winrect.right;
-    ScrH3 = winrect.bottom - (TOOLBAR_HEIGHT + 10) - statusBarHeight;
+    // Measure the toolbar dialog's actual rendered bottom edge instead of assuming a fixed
+    // pixel height: hwTB3 is created after glfwInit() has already switched the process to
+    // per-monitor DPI awareness (GLFW does this internally), so it renders at its correctly
+    // DPI-scaled size - TOOLBAR_HEIGHT alone under-measures it at any scale above 100%.
+    int toolbarBottom = TOOLBAR_HEIGHT;
+    if (hwTB3)
+    {
+        RECT tbRect;
+        GetWindowRect(hwTB3, &tbRect);
+        POINT bottomRight = { tbRect.right, tbRect.bottom };
+        ScreenToClient(hImages, &bottomRight);
+        toolbarBottom = bottomRight.y;
+    }
+    ScrH3 = winrect.bottom - (toolbarBottom + 10) - statusBarHeight;
     glfwSetWindowSize(glfwimages, ScrW3, ScrH3) ;
-    glfwSetWindowPos(glfwimages, 0, TOOLBAR_HEIGHT + 10);
+    glfwSetWindowPos(glfwimages, 0, toolbarBottom + 10);
     SetViewport(glfwimages);
 }
 
