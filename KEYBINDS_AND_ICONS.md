@@ -13,6 +13,7 @@ This matters for understanding the tables below, and for anyone extending the ap
 - **All real keyboard shortcuts for Main, Sprites, and Images come from one shared, globally-polled function: `CheckAccelerators()`.** It's called once per iteration of the main message loop (not event-driven), uses `GetKeyState`/`SCKeyState` to poll which keys are currently held, and internally branches on `GetForegroundWindow()` to scope its behavior to whichever of the three windows currently has focus.
 - **The Backgrounds window has no keyboard shortcuts at all.** `CheckAccelerators()` has no branch for `hBG`, and neither `BGProc` nor `ButtonSubclassProc4` implement any key handling beyond swallowing the keystroke. Every Backgrounds action must be triggered with the mouse.
 - A handful of toolbar buttons are wired up with an icon and hover-tracking but have **no click handler and no tooltip text anywhere in the source** — they appear to be unfinished or abandoned UI. These are called out explicitly in the Main Window section below rather than silently omitted.
+- **Mouse clicks and drags on each window's OpenGL canvas are handled by GLFW callbacks**, not by the toolbar dialogs: `mouse_button_callback`/`mouse_move_callback`/`mouse_scroll_callback` (Main), the `2`-suffixed versions (Sprites), `3`-suffixed (Images), and `4`-suffixed (Backgrounds). GLFW hands these a `mods` bitmask (`GLFW_MOD_SHIFT`/`GLFW_MOD_CONTROL`/`GLFW_MOD_ALT`) at the moment a button is pressed or the wheel is scrolled; a few spots additionally poll `GetKeyState(VK_SHIFT)` directly. Each window's new **Mouse Actions & Modifier Keys** subsection below traces every one of these checks found by reading all nine callbacks in full — where a modifier has no effect, that's stated as a confirmed absence (the code was read and no check exists), not a guess.
 
 ---
 
@@ -101,6 +102,70 @@ All from `CheckAccelerators()` — `ButtonSubclassProc`'s `WM_KEYDOWN` case only
 | Enter (Paste Mode active only) | inline | Acts as a left mouse click, stamping the pasted content onto the frame at its current position. |
 | 1 / 2 / 3 / 4, and (16-color palette only) A / Z / E / R / Q / S / D / F / W / X / C / V — no modifier keys, scancode-based AZERTY layout | inline | Selects palette slot 0–15 as the active drawing color. |
 
+### Mouse Actions & Modifier Keys
+
+Traced from `mouse_button_callback`, `mouse_move_callback`, and `mouse_scroll_callback` (all registered on both `glfwframe` and `glfwframestrip`), plus `WndProc`'s `WM_MOUSEWHEEL` case. **A click's modifiers are read once at the moment the button goes down and drive the whole drag** — moving the mouse afterward doesn't re-check Shift/Ctrl/Alt.
+
+**Comparison mode (frame canvas), mask tool active, left-click:**
+
+| Modifier | Effect |
+|---|---|
+| *(none)* | Adds to the comparison mask with the active tool (point/rectangle/magic-wand). |
+| Shift+click / drag | Erases from the comparison mask instead of adding. |
+| Ctrl or Alt held | **No effect — confirmed.** The click handler explicitly requires neither Ctrl nor Alt to be held (`!(mods & (GLFW_MOD_ALT|GLFW_MOD_CONTROL))`) before it will touch the comparison mask; with either held, the click does nothing. There's no right-click handling in Comparison mode at all. |
+
+**Colorization mode (frame canvas), left-click:**
+
+| Modifier | Effect |
+|---|---|
+| *(none)* | Paints with the active drawing tool (point/line/rectangle/circle/ellipse). |
+| Shift+click / drag | Erases (paints back to the original black-and-white content) instead of drawing. |
+| **Ctrl+click** (Fill tool or not, Alt not held) | **Switches targets entirely: edits the copy/selection mask instead of drawing colors** — same point/line/rectangle behavior as a normal draw, but toggling pixels in/out of the current selection rather than painting them. |
+| Ctrl+Shift+click | Same as Ctrl+click, but removes pixels from the selection instead of adding them. |
+| Alt+click, **Fill tool only** | Recolors every pixel in the selected frame(s) matching the clicked color to the current drawing color (a whole-frame "replace this color" operation). Blocked with a message box if the clicked pixel is dynamically colored. |
+| Ctrl+Alt+click, **Fill tool only** | Instead of recoloring, selects every matching-color pixel into the copy mask (Shift as well removes them from the selection instead). |
+
+**Colorization mode (frame canvas), right-click:**
+
+| Modifier | Effect |
+|---|---|
+| *(none)* | Paints the active dynamic color set onto the pixel(s) with the active tool. |
+| Shift+click / drag | Clears the dynamic-color assignment at that pixel instead of setting it. |
+| Alt+click, **Fill tool only** | Assigns the active dynamic color set to every pixel in the selected frame(s) matching the clicked color. Ctrl held at the same time makes no difference here — the code doesn't check for it, unlike the left-click Fill+Ctrl case above. |
+
+**Color picker (eyedropper) active, left-click on the frame:**
+
+| Modifier | Effect |
+|---|---|
+| *(none)* | Sets the active drawing-palette slot to the clicked pixel's color. |
+| Shift+click | Instead of overwriting the active slot, searches the palette for a slot that already matches the clicked color and selects that slot (no palette color is changed). |
+
+**Paste Mode active, click to stamp:**
+
+| Modifier | Effect |
+|---|---|
+| *(none)* | Stamps the full copied content (colors + dynamic-color data) onto the frame. |
+| Alt+click | Pastes only the dynamic-color mask, leaving the underlying colors untouched. |
+| Shift+click (Alt not held) | "Conditional paste" — only stamps onto pixels whose original (uncolorized) content matches the copied source's original content at that offset; mismatched pixels are skipped. |
+
+**Frame strip (filmstrip at the bottom), clicking a frame:**
+
+| Modifier | Effect |
+|---|---|
+| *(none)* | Selects just the clicked frame. |
+| Shift+click | Selects a contiguous range from the last-selected frame to the clicked one. |
+| Shift+Ctrl+click | Adds that range to the current selection instead of replacing it. |
+| Shift+Alt+click | Removes that range from the current selection. |
+| Ctrl+click (no Shift) | Toggles just the clicked frame in or out of the current selection. |
+
+**Scroll wheel** (over the frame canvas or the strip; also duplicated by `WndProc`'s raw `WM_MOUSEWHEEL` handler using `MK_SHIFT`):
+
+| Modifier | Effect |
+|---|---|
+| *(none)* | Scrolls the strip's visible window without changing which frame is selected. |
+| Shift | Scrolls/steps by a full page (`NFrameToDraw` frames) instead of one. |
+| Ctrl | Changes the actual current frame (`acFrame`) by the scroll amount, not just the strip's scroll position. |
+
 ---
 
 ## Sprites Window
@@ -148,6 +213,44 @@ All from `CheckAccelerators()` — `ButtonSubclassProc`'s `WM_KEYDOWN` case only
 | Ctrl+S | `Save_cRom`, `Save_cRP` | Saves the whole project, same as the Save button. |
 | Ctrl+V | sends `IDC_PASTE` to `hwTB2` (only if enabled) | Pastes the copied sprite/frame content into the selected sprite, same as the Paste button — only works if something has been copied first. |
 
+### Mouse Actions & Modifier Keys
+
+Traced from `mouse_button_callback2` (`glfwsprites` and `glfwspritestrip`) and `mouse_scroll_callback2`. Modifiers are read at click-down and apply for the whole drag, same as the Main window.
+
+**Sprite canvas, left-click:**
+
+| Modifier | Effect |
+|---|---|
+| *(none)* | Draws on the sprite with the active tool (point/line/rectangle/circle/fill). |
+| Ctrl+click / drag | Instead of drawing, starts dragging a detection-area rectangle (one of the sprite's up-to-4 auto-recognition zones). Blocked with a message box if you're editing the sprite's extra-resolution version — detection areas must be drawn in original resolution. |
+
+**Sprite canvas, right-click, point tool:**
+
+| Modifier | Effect |
+|---|---|
+| *(none)* | Assigns the active dynamic color set to the pixel. |
+| Shift+click | Clears the dynamic-color assignment at that pixel instead. |
+
+No Alt-modifier behavior was found anywhere in the Sprites canvas handlers.
+
+**Sprite strip, clicking a sprite** — identical scheme to the Main window's frame strip:
+
+| Modifier | Effect |
+|---|---|
+| *(none)* | Selects just the clicked sprite. |
+| Shift+click | Selects a contiguous range from the last-selected sprite to the clicked one. |
+| Shift+Ctrl+click | Adds that range to the current selection. |
+| Shift+Alt+click | Removes that range from the current selection. |
+| Ctrl+click (no Shift) | Toggles just the clicked sprite in or out of the selection. |
+
+**Scroll wheel** (over the sprite canvas or the strip):
+
+| Modifier | Effect |
+|---|---|
+| *(none)* | Scrolls the strip's visible window without changing the selected sprite. |
+| Shift | Scrolls/steps by a full page (`NSpriteToDraw` sprites) instead of one. |
+| Ctrl | Changes the actual current sprite (`acSprite`), not just the strip's scroll position. |
+
 ---
 
 ## Images Window
@@ -176,6 +279,19 @@ Note: the `IDC_BROWSEIMAGE` hover tooltip text mentions "(CTRL+O)", but no such 
 |---|---|---|
 | Ctrl+V | sends `IDC_CBPASTE` to `hwTB3` | Pastes an image from the clipboard in as the new source picture, same as the paste icon. |
 | Ctrl+C | sends `IDC_COPY` to `hwTB3` | Copies the current crop selection into the chosen destination, same as the copy icon. |
+
+### Mouse Actions & Modifier Keys
+
+Traced from `mouse_button_callback3`, `mouse_move_callback3`, and `mouse_scroll_callback3` (all on `glfwimages`) — read in full, all 93 lines across the three functions.
+
+| Action | Effect |
+|---|---|
+| Left-click / drag | Positions and resizes the crop rectangle's **initial** (source) position — one end of the pan-across-image animation used when copying a range of frames from a video. |
+| Right-click / drag | Positions and resizes the crop rectangle's **final** (destination) position — the other end of that same pan. |
+| Scroll wheel | Zooms the crop rectangle in/out. |
+| Scroll wheel + Shift | Same zoom, at 10× the step size. |
+
+**No Ctrl or Alt checks exist anywhere in this window's mouse handlers — confirmed** by reading `mouse_button_callback3`, `mouse_move_callback3`, and `mouse_scroll_callback3` in their entirety; neither `GetKeyState(VK_CONTROL)`/`GLFW_MOD_CONTROL` nor any Alt equivalent appears in any of the three functions.
 
 ---
 
@@ -206,3 +322,15 @@ Confirmed against the `IDD_BGDLG` dialog template in `ColorizingDMD.rc`: exactly
 - `CheckAccelerators()` has no `GetForegroundWindow() == hBG` branch at all.
 
 Every Backgrounds-window action must be performed with the mouse.
+
+### Mouse Actions & Modifier Keys
+
+Traced from `mouse_button_callback4` and `mouse_scroll_callback4` (both on `glfwBGstrip` — there's no GLFW mouse callback registered for the main `glfwBG` canvas at all), plus `BGProc`'s raw `WM_MOUSEWHEEL` case.
+
+| Action | Effect |
+|---|---|
+| Left-click on the background strip | Selects that background. No drag, no rectangle selection, no modifier behavior of any kind — single-click only. |
+| Scroll wheel (strip; duplicated by `BGProc`'s `WM_MOUSEWHEEL` via `MK_SHIFT`) | Scrolls the strip's visible window. |
+| Scroll wheel + Shift | Scrolls by a full page (`NBGToDraw` backgrounds) instead of one. |
+
+**No Ctrl or Alt checks exist anywhere in this window's mouse handlers — confirmed** by reading `mouse_button_callback4`, `mouse_scroll_callback4`, and `BGProc` in their entirety. Unlike the Main and Sprites strips, there's also no Shift+Ctrl/Shift+Alt range-selection scheme here — background selection has no multi-select modifier logic at all.
