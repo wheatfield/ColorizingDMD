@@ -1,0 +1,11 @@
+.vs/
+x64/
+x86/
+Debug/
+Release/
+*.obj
+*.pdb
+*.ilk
+*.log
+startup_trace.txt
+glfw_error_log.txt

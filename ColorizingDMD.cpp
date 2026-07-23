@@ -6326,6 +6326,7 @@ void SetViewport(GLFWwindow* glfwin)
 
 void Calc_Resize_Frame(void)
 {
+    if (!glfwframe) return;
     // Calculate the global variables depending on the main window dimension
     glfwMakeContextCurrent(glfwframe);
     RECT winrect;
@@ -6392,6 +6393,7 @@ void Calc_Resize_Frame(void)
 
 void Calc_Resize_Sprite(void)
 {
+    if (!glfwsprites) return;
     // Calculate the global variables depending on the main window dimension
     glfwMakeContextCurrent(glfwsprites);
     RECT winrect;
@@ -6426,6 +6428,7 @@ void Calc_Resize_Sprite(void)
 
 void Calc_Resize_Image(void)
 {
+    if (!glfwimages) return;
     // Calculate the global variables depending on the main window dimension
     glfwMakeContextCurrent(glfwimages);
     RECT winrect;

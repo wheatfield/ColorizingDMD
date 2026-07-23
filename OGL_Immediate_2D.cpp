@@ -1,9 +1,20 @@
 #include "OGL_Immediate_2D.h"
+#include <cstdio>
 
 float gl33_FPS; // le nombre de frames par seconde
 DWORD gl33_lastTime = 0; // dernier timeGetTime() pour le calcul du FPS
 DWORD gl33_nbHits = 0; // nombre de hits entre 2 secondes
 bool gl33_init = false;
+
+static void gl33_ErrorCallback(int error, const char* description)
+{
+	FILE* f = fopen("C:\\CDMD_stucky\\glfw_error_log.txt", "a");
+	if (f)
+	{
+		fprintf(f, "GLFW Error %d: %s\n", error, description);
+		fclose(f);
+	}
+}
 
 int text_CreateTextureCircle(GLFWwindow* glfww)
 {
@@ -41,6 +52,7 @@ bool gl33_InitWindow(GLFWwindow** glfwnWin, int width, int height, const char* t
 	// Initializing GLFW
 	if (!gl33_init)
 	{
+		glfwSetErrorCallback(gl33_ErrorCallback);
 		if (!glfwInit())
 		{
 			return false;

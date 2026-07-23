@@ -1,6 +1,6 @@
 //{{NO_DEPENDENCIES}}
 // fichier Include Microsoft Visual C++.
-// Utilisé par ColorizingDMD.rc
+// Utilisï¿½ par ColorizingDMD.rc
 //
 #define IDC_MYICON                      2
 #define IDD_COLORIZINGDMD_DIALOG        102
@@ -459,6 +459,7 @@
 #define IDC_ISDWORD                     1237
 #define IDC_DELSPR                      1238
 #define IDC_DETSPR                      1239
+#define IDC_DYNATOSTAT                  1240
 #define IDC_STATIC                      -1
 
 // Next default values for new objects
