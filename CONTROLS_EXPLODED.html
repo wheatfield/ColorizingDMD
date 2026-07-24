@@ -1,0 +1,496 @@
+<meta charset="utf-8" />
+<title>ColorizingDMD — Exploded Controls Diagram</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{
+    --bg:#17181a; --surface:#1f2023; --surface-2:#26282c; --border:#35373c; --border-soft:#2a2c30;
+    --amber:#4f8ef7; --amber-bright:#7aaefa; --amber-dim:#28406b; --amber-wash: rgba(79,142,247,0.14);
+    --teal:#5fd6c6; --teal-wash: rgba(95,214,198,0.14);
+    --rust:#e0674a; --rust-wash: rgba(224,103,74,0.16);
+    --green:#79d68a;
+    --text:#e8e8ec; --text-dim:#a3a3ab; --text-faint:#6d6e75;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Roboto Mono", monospace;
+    --body-font: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color-scheme: dark;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{ background:var(--bg); color:var(--text); font-family:var(--body-font); line-height:1.5; min-height:100vh; -webkit-font-smoothing:antialiased; }
+  ::selection{ background:var(--amber); color:#fff; }
+  a{ color:var(--amber-bright); }
+
+  header{ padding: 26px 32px 20px; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:30;
+    background:linear-gradient(180deg, rgba(23,24,26,.98), rgba(23,24,26,.9) 80%); backdrop-filter:blur(6px); }
+  .eyebrow{ font-family:var(--mono); font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--text-faint);
+    display:flex; align-items:center; gap:9px; }
+  .eyebrow .dot{ width:6px; height:6px; border-radius:50%; background:var(--amber); flex:none; }
+  h1{ font-family:var(--mono); text-transform:uppercase; letter-spacing:.03em; font-size:clamp(22px,3vw,32px);
+    margin:6px 0 6px; font-weight:700; }
+  .subhead{ color:var(--text-dim); font-size:14px; max-width:96ch; margin:0; }
+  .subhead b{ color:var(--text); font-weight:600; }
+  nav.jump{ display:flex; gap:6px; flex-wrap:wrap; margin-top:16px; }
+  nav.jump a{ font-family:var(--mono); font-size:11.5px; letter-spacing:.04em; text-transform:uppercase; color:var(--text-dim);
+    text-decoration:none; padding:6px 12px; border:1px solid var(--border); border-radius:20px; transition:.15s; }
+  nav.jump a:hover{ color:var(--amber-bright); border-color:var(--amber-dim); background:var(--amber-wash); }
+
+  main{ max-width:1760px; margin:0 auto; padding: 8px 32px 100px; }
+
+  section.window-block{ margin-top:56px; padding-top:28px; border-top:1px solid var(--border-soft); scroll-margin-top:120px; }
+  section.window-block:first-of-type{ border-top:none; }
+  .wtitle{ display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin-bottom:4px; }
+  .wtitle h2{ font-family:var(--mono); text-transform:uppercase; letter-spacing:.03em; font-size:21px; margin:0; }
+  .wtitle .mode-badge{ font-family:var(--mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase;
+    padding:3px 9px; border-radius:5px; border:1px solid var(--amber-dim); color:var(--amber-bright); background:var(--amber-wash); }
+  .wnote{ color:var(--text-dim); font-size:13px; max-width:110ch; margin:6px 0 20px; }
+  .wnote code{ font-family:var(--mono); background:var(--surface-2); padding:1px 5px; border-radius:4px; font-size:12px; color:var(--teal); }
+
+  /* ---- exploded diagram: screenshot + numbered pins ---- */
+  .diagram-wrap{ position:relative; border:1px solid var(--border); border-radius:10px; overflow:hidden;
+    background:#000; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  .diagram-wrap img{ display:block; width:100%; height:auto; }
+  .pin{ position:absolute; transform:translate(-50%,-50%); width:22px; height:22px; border-radius:50%;
+    background:var(--amber); color:#0b1220; font-family:var(--mono); font-weight:700; font-size:11px;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; border:2px solid rgba(255,255,255,.85);
+    box-shadow: 0 0 0 3px rgba(79,142,247,.28), 0 2px 6px rgba(0,0,0,.5); transition: transform .12s ease, background .12s ease; z-index:5; }
+  .pin:hover, .pin.hot{ background:var(--teal); transform:translate(-50%,-50%) scale(1.35); z-index:6; }
+  .region{ position:absolute; border:1.5px dashed var(--teal); border-radius:6px; background:rgba(95,214,198,.08); pointer-events:none; }
+  .region .region-tag{ position:absolute; top:-11px; left:6px; font-family:var(--mono); font-size:10px; letter-spacing:.05em;
+    background:var(--teal); color:#04201c; padding:1px 6px; border-radius:4px; font-weight:700; }
+
+  /* ---- legend grid ---- */
+  .legend{ margin-top:18px; display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap:10px; }
+  .legend-card{ display:flex; gap:10px; padding:10px 12px; background:var(--surface); border:1px solid var(--border-soft);
+    border-radius:8px; transition: border-color .15s, background .15s; }
+  .legend-card.hot{ border-color:var(--teal); background:var(--teal-wash); }
+  .legend-card .num{ flex:none; width:24px; height:24px; border-radius:50%; background:var(--surface-2); color:var(--amber-bright);
+    font-family:var(--mono); font-weight:700; font-size:11px; display:flex; align-items:center; justify-content:center; border:1px solid var(--border); }
+  .legend-card .body{ min-width:0; }
+  .legend-card .name-row{ display:flex; align-items:baseline; gap:7px; flex-wrap:wrap; }
+  .legend-card .idc{ font-family:var(--mono); font-size:12.5px; color:var(--text); font-weight:600; }
+  .legend-card .icon-file{ font-family:var(--mono); font-size:10.5px; color:var(--text-faint); }
+  .legend-card .desc{ font-size:12.5px; color:var(--text-dim); margin-top:3px; }
+  .legend-card .desc code{ font-family:var(--mono); background:var(--surface-2); padding:0 4px; border-radius:3px; color:var(--teal); font-size:11.5px; }
+
+  /* ---- mouse & modifier panels ---- */
+  .mod-panel{ margin-top:26px; }
+  .mod-panel h3{ font-family:var(--mono); text-transform:uppercase; letter-spacing:.03em; font-size:14px; color:var(--text);
+    margin:0 0 4px; }
+  .mod-panel .mod-src{ font-size:11.5px; color:var(--text-faint); margin-bottom:14px; }
+  .mod-panel .mod-src code{ font-family:var(--mono); color:var(--text-dim); }
+  .mod-grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap:14px; }
+  .mod-card{ background:var(--surface); border:1px solid var(--border-soft); border-radius:10px; padding:14px 16px; }
+  .mod-card .mod-ctx{ font-family:var(--mono); font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--amber-bright);
+    margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border-soft); }
+  .mod-row{ display:flex; gap:10px; padding:6px 0; align-items:flex-start; }
+  .mod-row + .mod-row{ border-top:1px dashed var(--border-soft); }
+  .keys{ flex:none; min-width:118px; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+  .key{ font-family:var(--mono); font-size:10.5px; font-weight:700; background:var(--surface-2); border:1px solid var(--border);
+    border-bottom-width:2px; border-radius:5px; padding:2px 6px; color:var(--text); white-space:nowrap; }
+  .key.shift{ color:var(--amber-bright); border-color:var(--amber-dim); }
+  .key.ctrl{ color:var(--teal); border-color:#1c4a44; }
+  .key.alt{ color:var(--rust); border-color:#5a2e22; }
+  .key.click{ color:var(--text-dim); }
+  .key.rclick{ color:var(--green); border-color:#2a5a34; }
+  .plus{ color:var(--text-faint); font-size:10px; }
+  .mod-row .eff{ font-size:12.5px; color:var(--text-dim); }
+  .mod-row .eff b{ color:var(--text); font-weight:600; }
+  .mod-row .eff .confirmed{ color:var(--rust); font-weight:600; }
+
+  .kbd-strip{ margin-top:24px; }
+  .kbd-strip h3{ font-family:var(--mono); text-transform:uppercase; letter-spacing:.03em; font-size:14px; margin:0 0 10px; }
+  .kbd-table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  .kbd-table th{ text-align:left; font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--text-faint); padding:6px 10px; border-bottom:1px solid var(--border); }
+  .kbd-table td{ padding:7px 10px; border-bottom:1px solid var(--border-soft); color:var(--text-dim); vertical-align:top; }
+  .kbd-table td.key-cell{ font-family:var(--mono); color:var(--amber-bright); white-space:nowrap; }
+  .kbd-table td.fn-cell{ font-family:var(--mono); color:var(--text-faint); font-size:11.5px; }
+  .kbd-table tr:hover td{ background:var(--surface); }
+
+  .none-note{ font-size:12.5px; color:var(--text-dim); background:var(--surface); border:1px solid var(--border-soft);
+    border-left:3px solid var(--rust); border-radius:6px; padding:10px 14px; margin-top:12px; }
+
+  footer{ max-width:1760px; margin: 40px auto 0; padding: 20px 32px 40px; color:var(--text-faint); font-size:11.5px;
+    border-top:1px solid var(--border-soft); font-family:var(--mono); }
+</style>
+
+<header>
+  <div class="eyebrow"><span class="dot"></span> ColorizingDMD &nbsp;/&nbsp; controls reference</div>
+  <h1>Exploded Controls Diagram</h1>
+  <p class="subhead">Every toolbar icon and mouse/modifier behavior in ColorizingDMD, pinned to real screenshots of the
+    running app. Captured <b>after</b> the DPI-scaling fix (toolbar no longer overlaps the canvas), against the
+    current <code>KEYBINDS_AND_ICONS.md</code>. Click a numbered pin or a legend card to link the two.</p>
+  <nav class="jump">
+    <a href="#main-comparison">Main · Comparison</a>
+    <a href="#main-colorization">Main · Colorization</a>
+    <a href="#main-mouse">Main · Mouse</a>
+    <a href="#sprites">Sprites</a>
+    <a href="#images">Images</a>
+    <a href="#backgrounds">Backgrounds</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ================= MAIN — COMPARISON ================= -->
+  <section class="window-block" id="main-comparison">
+    <div class="wtitle"><h2>Main Window</h2><span class="mode-badge">Comparison mode</span></div>
+    <p class="wnote">Win32 handle <code>hWnd</code>, toolbar handle <code>hwTB</code>, dialog <code>IDD_ORGDLG</code>.
+      Used for finding/deleting duplicate frames. Toggle to Colorization mode with <code>Tab</code>, <code>Ctrl+M</code>,
+      or the Colorize pin below.</p>
+    <div class="diagram-wrap" id="dw-main-cmp"><img src="docs_assets/main_comparison.png" alt="Main window, comparison mode toolbar"/></div>
+    <div class="legend" id="legend-main-cmp"></div>
+  </section>
+
+  <!-- ================= MAIN — COLORIZATION ================= -->
+  <section class="window-block" id="main-colorization">
+    <div class="wtitle"><h2>Main Window</h2><span class="mode-badge">Colorization mode</span></div>
+    <p class="wnote">Dialog <code>IDD_COLDLG</code>. Used for actually painting colors onto frames. This is the same
+      physical window as above — <code>Edit_Mode</code> just swaps which toolbar dialog is shown.</p>
+    <div class="diagram-wrap" id="dw-main-col"><img src="docs_assets/main_colorization.png" alt="Main window, colorization mode toolbar"/></div>
+    <div class="legend" id="legend-main-col"></div>
+  </section>
+
+  <!-- ================= MAIN — MOUSE & MODIFIERS ================= -->
+  <section class="window-block" id="main-mouse">
+    <div class="wtitle"><h2>Main Window</h2><span class="mode-badge">Mouse actions &amp; modifier keys</span></div>
+    <div class="mod-panel">
+      <p class="mod-src">Traced from <code>mouse_button_callback</code> / <code>mouse_move_callback</code> /
+        <code>mouse_scroll_callback</code> (on <code>glfwframe</code> and <code>glfwframestrip</code>), plus
+        <code>WndProc</code>'s <code>WM_MOUSEWHEEL</code> case. A click's modifiers are read once when the button goes
+        down and drive the whole drag.</p>
+      <div class="mod-grid">
+
+        <div class="mod-card">
+          <div class="mod-ctx">Comparison mode · frame canvas · left-click</div>
+          <div class="mod-row"><div class="keys"><span class="key click">click / drag</span></div><div class="eff">Adds to the comparison mask with the active tool.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Erases from the comparison mask instead of adding.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key ctrl">Ctrl</span><span class="plus">/</span><span class="key alt">Alt</span></div><div class="eff"><span class="confirmed">No effect — confirmed.</span> Code requires neither held; either one held, the click does nothing. No right-click handling exists in Comparison mode at all.</div></div>
+        </div>
+
+        <div class="mod-card">
+          <div class="mod-ctx">Colorization mode · frame canvas · left-click</div>
+          <div class="mod-row"><div class="keys"><span class="key click">click / drag</span></div><div class="eff">Paints with the active drawing tool.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Erases (restores original B&amp;W content) instead of drawing.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key ctrl">Ctrl</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff"><b>Switches target entirely</b> — edits the copy/selection mask instead of painting colors.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key ctrl">Ctrl</span><span class="plus"></span><span class="key shift">Shift</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Same as Ctrl+click, but removes pixels from the selection instead of adding.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key alt">Alt</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff"><b>Fill tool only:</b> recolors every matching-color pixel in the frame(s) to the current color. Blocked (message box) if the pixel is dynamically colored.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key ctrl">Ctrl</span><span class="plus"></span><span class="key alt">Alt</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff"><b>Fill tool only:</b> selects matching pixels into the copy mask instead of recoloring (add Shift to remove them).</div></div>
+        </div>
+
+        <div class="mod-card">
+          <div class="mod-ctx">Colorization mode · frame canvas · right-click</div>
+          <div class="mod-row"><div class="keys"><span class="key rclick">right-click</span></div><div class="eff">Paints the active dynamic color set onto the pixel(s) with the active tool.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus">+</span><span class="key rclick">right-click</span></div><div class="eff">Clears the dynamic-color assignment at that pixel instead of setting it.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key alt">Alt</span><span class="plus">+</span><span class="key rclick">right-click</span></div><div class="eff"><b>Fill tool only:</b> assigns the active dynamic color set to every matching-color pixel. Ctrl makes <span class="confirmed">no difference here</span> — unlike the left-click Fill+Ctrl case, the code doesn't check for it.</div></div>
+        </div>
+
+        <div class="mod-card">
+          <div class="mod-ctx">Color picker (eyedropper) active · left-click on frame</div>
+          <div class="mod-row"><div class="keys"><span class="key click">click</span></div><div class="eff">Sets the active drawing-palette slot to the clicked pixel's color.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Searches the palette for a slot already matching that color and selects it instead (no color overwritten).</div></div>
+        </div>
+
+        <div class="mod-card">
+          <div class="mod-ctx">Paste Mode active · click to stamp</div>
+          <div class="mod-row"><div class="keys"><span class="key click">click</span></div><div class="eff">Stamps the full copied content (colors + dynamic-color data).</div></div>
+          <div class="mod-row"><div class="keys"><span class="key alt">Alt</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Pastes only the dynamic-color mask, leaving colors untouched.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">"Conditional paste" — only stamps pixels whose original content matches the source's original content at that offset.</div></div>
+        </div>
+
+        <div class="mod-card">
+          <div class="mod-ctx">Frame strip (filmstrip) · clicking a frame</div>
+          <div class="mod-row"><div class="keys"><span class="key click">click</span></div><div class="eff">Selects just the clicked frame.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Selects a contiguous range from the last-selected frame to this one.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus"></span><span class="key ctrl">Ctrl</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Adds that range to the current selection.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus"></span><span class="key alt">Alt</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Removes that range from the current selection.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key ctrl">Ctrl</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Toggles just the clicked frame in/out of the selection (no Shift).</div></div>
+        </div>
+
+        <div class="mod-card">
+          <div class="mod-ctx">Scroll wheel (canvas or strip; duplicated by <code>WM_MOUSEWHEEL</code>/<code>MK_SHIFT</code>)</div>
+          <div class="mod-row"><div class="keys"><span class="key click">scroll</span></div><div class="eff">Scrolls the strip's visible window without changing the selected frame.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus">+</span><span class="key click">scroll</span></div><div class="eff">Steps by a full page (<code>NFrameToDraw</code> frames) instead of one.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key ctrl">Ctrl</span><span class="plus">+</span><span class="key click">scroll</span></div><div class="eff">Changes the actual current frame (<code>acFrame</code>), not just the strip's scroll position.</div></div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SPRITES ================= -->
+  <section class="window-block" id="sprites">
+    <div class="wtitle"><h2>Sprites Window</h2></div>
+    <p class="wnote">Win32 handle <code>hSprites</code>, toolbar handle <code>hwTB2</code>.</p>
+    <div class="diagram-wrap" id="dw-sprites"><img src="docs_assets/sprites.png" alt="Sprites window toolbar"/></div>
+    <div class="legend" id="legend-sprites"></div>
+
+    <div class="mod-panel">
+      <h3>Mouse actions &amp; modifier keys</h3>
+      <p class="mod-src">Traced from <code>mouse_button_callback2</code> (<code>glfwsprites</code>/<code>glfwspritestrip</code>)
+        and <code>mouse_scroll_callback2</code>. Modifiers read at click-down, same as the Main window.</p>
+      <div class="mod-grid">
+        <div class="mod-card">
+          <div class="mod-ctx">Sprite canvas · left-click</div>
+          <div class="mod-row"><div class="keys"><span class="key click">click / drag</span></div><div class="eff">Draws on the sprite with the active tool.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key ctrl">Ctrl</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Starts dragging a detection-area rectangle instead of drawing. Blocked (message box) while editing the extra-resolution version.</div></div>
+        </div>
+        <div class="mod-card">
+          <div class="mod-ctx">Sprite canvas · right-click · point tool</div>
+          <div class="mod-row"><div class="keys"><span class="key rclick">right-click</span></div><div class="eff">Assigns the active dynamic color set to the pixel.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus">+</span><span class="key rclick">right-click</span></div><div class="eff">Clears the dynamic-color assignment instead.</div></div>
+          <div class="mod-row"><div class="keys"></div><div class="eff"><span class="confirmed">No Alt-modifier behavior found anywhere</span> in the Sprites canvas handlers.</div></div>
+        </div>
+        <div class="mod-card">
+          <div class="mod-ctx">Sprite strip · clicking a sprite (identical scheme to Main's frame strip)</div>
+          <div class="mod-row"><div class="keys"><span class="key click">click</span></div><div class="eff">Selects just the clicked sprite.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Selects a contiguous range to the clicked sprite.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus"></span><span class="key ctrl">Ctrl</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Adds that range to the selection.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus"></span><span class="key alt">Alt</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Removes that range from the selection.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key ctrl">Ctrl</span><span class="plus">+</span><span class="key click">click</span></div><div class="eff">Toggles just the clicked sprite (no Shift).</div></div>
+        </div>
+        <div class="mod-card">
+          <div class="mod-ctx">Scroll wheel (canvas or strip)</div>
+          <div class="mod-row"><div class="keys"><span class="key click">scroll</span></div><div class="eff">Scrolls the strip's visible window.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus">+</span><span class="key click">scroll</span></div><div class="eff">Steps by a full page (<code>NSpriteToDraw</code>) instead of one.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key ctrl">Ctrl</span><span class="plus">+</span><span class="key click">scroll</span></div><div class="eff">Changes the actual current sprite (<code>acSprite</code>).</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= IMAGES ================= -->
+  <section class="window-block" id="images">
+    <div class="wtitle"><h2>Images Window</h2></div>
+    <p class="wnote">Win32 handle <code>hImages</code>, toolbar handle <code>hwTB3</code>. Only <b>5</b> controls on this
+      toolbar actually receive an icon bitmap in <code>CreateToolbar3()</code> — everything else (mode radios, duration
+      fields, sliders, AI-generation button) is text-labeled and out of scope here.</p>
+    <div class="diagram-wrap" id="dw-images"><img src="docs_assets/images.png" alt="Images window toolbar"/></div>
+    <div class="legend" id="legend-images"></div>
+
+    <div class="mod-panel">
+      <h3>Mouse actions &amp; modifier keys</h3>
+      <p class="mod-src">Traced from <code>mouse_button_callback3</code>, <code>mouse_move_callback3</code>,
+        <code>mouse_scroll_callback3</code> — read in full, all 93 lines across the three functions.</p>
+      <div class="mod-grid">
+        <div class="mod-card">
+          <div class="mod-ctx">Source-image canvas</div>
+          <div class="mod-row"><div class="keys"><span class="key click">click / drag</span></div><div class="eff">Positions/resizes the crop rectangle's <b>initial</b> (source) position — one end of the pan-across-image animation for copying a video range.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key rclick">right-click / drag</span></div><div class="eff">Positions/resizes the crop rectangle's <b>final</b> (destination) position — the other end of that pan.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key click">scroll</span></div><div class="eff">Zooms the crop rectangle in/out.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus">+</span><span class="key click">scroll</span></div><div class="eff">Same zoom, at 10× the step size.</div></div>
+        </div>
+      </div>
+      <div class="none-note"><span class="confirmed">No Ctrl or Alt checks exist anywhere</span> in this window's mouse handlers — confirmed by reading all three callback functions in their entirety.</div>
+    </div>
+  </section>
+
+  <!-- ================= BACKGROUNDS ================= -->
+  <section class="window-block" id="backgrounds">
+    <div class="wtitle"><h2>Backgrounds Window</h2></div>
+    <p class="wnote">Win32 handle <code>hBG</code>, window proc <code>BGProc</code>. Confirmed against the
+      <code>IDD_BGDLG</code> dialog template: exactly <b>7</b> controls are real <code>PUSHBUTTON ... BS_ICON</code>
+      icon buttons.</p>
+    <div class="diagram-wrap" id="dw-backgrounds"><img src="docs_assets/backgrounds.png" alt="Backgrounds window toolbar"/></div>
+    <div class="legend" id="legend-backgrounds"></div>
+
+    <div class="mod-panel">
+      <h3>Mouse actions &amp; modifier keys</h3>
+      <p class="mod-src">Traced from <code>mouse_button_callback4</code> and <code>mouse_scroll_callback4</code> (both on
+        <code>glfwBGstrip</code> — no GLFW callback is registered for the main <code>glfwBG</code> canvas at all), plus
+        <code>BGProc</code>'s raw <code>WM_MOUSEWHEEL</code> case.</p>
+      <div class="mod-grid">
+        <div class="mod-card">
+          <div class="mod-ctx">Background strip</div>
+          <div class="mod-row"><div class="keys"><span class="key click">click</span></div><div class="eff">Selects that background. No drag, no rectangle selection, no modifier behavior of any kind — single-click only.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key click">scroll</span></div><div class="eff">Scrolls the strip's visible window.</div></div>
+          <div class="mod-row"><div class="keys"><span class="key shift">Shift</span><span class="plus">+</span><span class="key click">scroll</span></div><div class="eff">Scrolls by a full page (<code>NBGToDraw</code>) instead of one.</div></div>
+        </div>
+      </div>
+      <div class="none-note"><span class="confirmed">No Ctrl or Alt checks exist anywhere</span> in this window's mouse handlers. Unlike Main/Sprites, there is also no Shift+Ctrl / Shift+Alt range-selection scheme — background selection has no multi-select modifier logic at all. This window also has <b>zero keyboard shortcuts</b>: <code>CheckAccelerators()</code> has no branch for <code>hBG</code>, and <code>BGProc</code>'s <code>WM_COMMAND</code> handler is commented out entirely.</div>
+    </div>
+  </section>
+
+</main>
+
+<footer>generated from KEYBINDS_AND_ICONS.md · screenshots captured post DPI-scaling-fix · ColorizingDMD v3.15.2</footer>
+
+<script>
+// ---- per-window pin datasets: {id, x, y, w, h, idc, icon, desc} in native screenshot pixels ----
+// (x,y,w,h) match the on-screen button rect at capture time; imgW/imgH is the screenshot's native size.
+
+const WINDOWS = {
+
+  "main-cmp": {
+    dw: "dw-main-cmp", legend: "legend-main-cmp", imgW: 1726, imgH: 935,
+    items: [
+      {x:9,y:59,w:36,h:39, idc:"IDC_COLMODE", icon:"colorizedmode.ico", desc:"Switch to Colorization mode (rebuilds the toolbar for color editing)."},
+      {x:63,y:0,w:36,h:39, idc:"IDC_NEW", icon:"new.ico", desc:"New project — load a raw monochrome DMD ROM dump (TXT), replacing project state."},
+      {x:99,y:0,w:36,h:39, idc:"IDC_ADDTXT", icon:"add.ico", desc:"Add an additional ROM dump (TXT) into the open project, appending its frames."},
+      {x:63,y:59,w:36,h:39, idc:"IDC_OPEN", icon:"openproj.ico", desc:"Open an existing Serum project (.cROM/.cRP), after confirming the current one should close."},
+      {x:99,y:59,w:36,h:39, idc:"IDC_SAVE", icon:"saveproj.ico", desc:"Save the project's .cROM and .cRP files."},
+      {x:162,y:0,w:36,h:39, idc:"IDC_UNDO", icon:"undo.ico", desc:"Undo the last edit."},
+      {x:198,y:0,w:36,h:39, idc:"IDC_REDO", icon:"redo.ico", desc:"Redo the last undone edit."},
+      {x:261,y:59,w:36,h:39, idc:"IDC_POINTMASK", icon:"point.ico", desc:"Point tool for hand-drawing the comparison mask."},
+      {x:297,y:59,w:36,h:39, idc:"IDC_RECTMASK", icon:"rectangle.ico", desc:"Filled-rectangle tool for the comparison mask."},
+      {x:333,y:59,w:36,h:39, idc:"IDC_ZONEMASK", icon:"magicwand.cur", desc:"Magic-wand tool — click a pixel to select all contiguous matching pixels for the mask."},
+      {x:657,y:0,w:36,h:39, idc:"IDC_DELSAMEFR", icon:"delsamefr.ico", desc:"Delete the frames already detected as duplicates of the on-screen frame."},
+      {x:792,y:0,w:36,h:39, idc:"IDC_DELFRAME", icon:"delframe.ico", desc:"Permanently delete the currently selected frame(s)."},
+      {x:729,y:0,w:36,h:39, idc:"IDC_DELALLSAMEFR", icon:"delallsamefr.ico", desc:"Scan the whole ROM and delete every frame that duplicates another. Shares control ID 1049 with the dead <code>IDC_CHECKFRAMES</code>/s2.ico button, which has no handler."},
+      {x:693,y:0,w:36,h:39, idc:"IDC_DELSELSAMEFR", icon:"delselsamefr.ico", desc:"Delete frames that duplicate any of the currently selected frames."},
+      {x:792,y:59,w:36,h:39, idc:"IDC_DELDURFRAME", icon:"delframems.ico", desc:"Delete any selected frame whose display duration is under the threshold typed beside it."},
+      {x:1242,y:10,w:36,h:39, idc:"IDC_DELSECTION", icon:"deltab.ico", desc:"Delete the section the current frame belongs to (confirms first)."},
+      {x:1206,y:10,w:36,h:39, idc:"IDC_ADDSECTION", icon:"addtab.ico", desc:"Create a new named section at the current frame, or rename it if already a section start."},
+      {x:378,y:59,w:36,h:39, idc:"IDC_INVERTSEL", icon:"invertsel.ico", desc:"Invert the current comparison mask."},
+      {x:1242,y:59,w:36,h:39, idc:"IDC_MOVESECTION", icon:"MoveSection.ico", desc:"Open the popup window that lets you reorder the project's sections."},
+      {x:9,y:0,w:36,h:39, idc:"IDC_NIGHTDAY", icon:"nightday.ico", desc:"Toggle dark mode across all four app windows."},
+    ]
+  },
+
+  "main-col": {
+    dw: "dw-main-col", legend: "legend-main-col", imgW: 1726, imgH: 935,
+    items: [
+      {x:9,y:59,w:36,h:39, idc:"IDC_ORGMODE", icon:"originalmode.ico", desc:"Switch back to Comparison mode; closes any open color popups."},
+      {x:63,y:0,w:36,h:39, idc:"IDC_NEW", icon:"new.ico", desc:"New project (same as Comparison mode)."},
+      {x:99,y:0,w:36,h:39, idc:"IDC_ADDTXT", icon:"add.ico", desc:"Add ROM dump (same as Comparison mode)."},
+      {x:63,y:59,w:36,h:39, idc:"IDC_OPEN", icon:"openproj.ico", desc:"Open project (same as Comparison mode)."},
+      {x:99,y:59,w:36,h:39, idc:"IDC_SAVE", icon:"saveproj.ico", desc:"Save project (same as Comparison mode)."},
+      {x:153,y:0,w:36,h:39, idc:"IDC_UNDO", icon:"undo.ico", desc:"Undo the last edit."},
+      {x:189,y:0,w:36,h:39, idc:"IDC_REDO", icon:"redo.ico", desc:"Redo the last undone edit."},
+      {x:9,y:0,w:36,h:39, idc:"IDC_NIGHTDAY", icon:"nightday.ico", desc:"Toggle dark mode (same as Comparison mode)."},
+      {x:1431,y:0,w:36,h:39, idc:"IDC_ADDSECTION", icon:"addtab.ico", desc:"Create/rename a section (same control as Comparison mode)."},
+      {x:1467,y:0,w:36,h:39, idc:"IDC_DELSECTION", icon:"deltab.ico", desc:"Delete the current section (same control as Comparison mode)."},
+      {x:1467,y:59,w:36,h:39, idc:"IDC_MOVESECTION", icon:"MoveSection.ico", desc:"Section-reorder popup — same handler as Comparison mode."},
+      {x:360,y:0,w:45,h:49, idc:"IDC_COLPICK", icon:"colpick.ico", desc:"Color picker (eyedropper): your next click sets the active drawing color to that pixel's color."},
+      {x:540,y:0,w:36,h:39, idc:"IDC_DRAWPOINT", icon:"point.ico", desc:"Point (single-pixel) tool for painting colors or selecting pixels to copy."},
+      {x:576,y:0,w:36,h:39, idc:"IDC_DRAWLINE", icon:"trait.ico", desc:"Line tool for drawing or selecting."},
+      {x:612,y:0,w:36,h:39, idc:"IDC_DRAWRECT", icon:"rectangle.ico", desc:"Rectangle tool for drawing or selecting."},
+      {x:540,y:49,w:36,h:39, idc:"IDC_DRAWCIRC", icon:"cercle.ico", desc:"Circle tool for drawing or selecting."},
+      {x:612,y:49,w:36,h:39, idc:"IDC_FILL", icon:"magicwand.cur", desc:"Magic-wand/fill tool to draw or select a contiguous area of matching pixels."},
+      {x:576,y:49,w:36,h:39, idc:"IDC_ELLIPSE", icon:"ellipse.ico", desc:"Ellipse tool for drawing or selecting."},
+      {x:1170,y:49,w:36,h:39, idc:"IDC_COPYCOLS2", icon:"64colcopy.ico", desc:"Copy this frame's dynamic color sets to every other currently selected frame."},
+      {x:1224,y:0,w:36,h:39, idc:"IDC_COPY", icon:"copy.ico", desc:"Copy the selected pixels (colors + dynamic-color data) to an internal clipboard."},
+      {x:1260,y:0,w:36,h:39, idc:"IDC_PASTE", icon:"paste.ico", desc:"Paste mode: the copied selection follows the mouse; click or Enter stamps it (K/L mirrors it)."},
+      {x:1116,y:0,w:54,h:20, idc:"IDC_COLTODYNA", icon:"coltodyna.ico", desc:"Copy the drawing palette's colors into the active dynamic color set, for all selected frames."},
+      {x:1062,y:0,w:54,h:20, idc:"IDC_DYNATOCOL", icon:"dynatocol.ico", desc:"Load the frame's active dynamic color set back into the drawing palette."},
+      {x:1224,y:59,w:36,h:39, idc:"IDC_INVERTSEL2", icon:"invertsel.ico", desc:"Invert the current pixel selection used for copying."},
+      {x:1656,y:10,w:36,h:39, idc:"IDC_ADDSPRITE2", icon:"addspr.ico", desc:"Add the sprite selected in the Sprites window to this frame's sprite-detection list."},
+      {x:1692,y:10,w:36,h:39, idc:"IDC_DELSPRITE2", icon:"delspr.ico", desc:"Remove the currently listed sprite from the frame's detection list."},
+      {x:1872,y:49,w:36,h:39, idc:"IDC_DELBG", icon:"delBG.ico", desc:"Remove the animated background from the selected frame(s). <b>Shift+click</b> erases background-mask pixels instead."},
+      {x:783,y:49,w:45,h:49, idc:"IDC_ZOOM2X", icon:"zoom2x.ico", desc:"Toggle a 2x zoomed view of the frame display (for 64px-tall frames)."},
+      {x:1827,y:49,w:36,h:39, idc:"IDC_ADDBG", icon:"setBG.ico", desc:"Assign the Backgrounds window's current background to the selected frame(s). <b>Shift+click</b> adds pixels to the background mask instead."},
+      {x:1773,y:49,w:36,h:39, idc:"IDC_MOVESPRITES", icon:"MoveSection.ico", desc:"Open the popup to reorder the sprites attached to the current frame."},
+    ]
+  },
+
+  "sprites": {
+    dw: "dw-sprites", legend: "legend-sprites", imgW: 1510, imgH: 728,
+    items: [
+      {x:9,y:29,w:36,h:39, idc:"IDC_SAVE", icon:"saveproj.ico", desc:"Save the whole colorization project (.cROM + .cRP)."},
+      {x:567,y:0,w:36,h:39, idc:"IDC_COPY", icon:"copy.ico", desc:"Copy the selected sprite's colored pixels (cropped to its non-transparent area)."},
+      {x:567,y:49,w:36,h:39, idc:"IDC_PASTE", icon:"paste.ico", desc:"Paste whatever you last copied into the selected sprite, positioned/cropped to fit (K/L mirrors it)."},
+      {x:225,y:29,w:36,h:39, idc:"IDC_ADDSPRITE", icon:"addspr.ico", desc:"Create a new blank sprite using the typed name."},
+      {x:261,y:29,w:36,h:39, idc:"IDC_DELSPRITE", icon:"delspr.ico", desc:"Permanently delete the selected sprite and all its data."},
+      {x:765,y:0,w:36,h:39, idc:"IDC_DRAWPOINT", icon:"point.ico", desc:"Single-pixel pen for the sprite or its detection area."},
+      {x:801,y:0,w:36,h:39, idc:"IDC_DRAWLINE", icon:"trait.ico", desc:"Straight-line tool."},
+      {x:837,y:0,w:36,h:39, idc:"IDC_DRAWRECT", icon:"rectangle.ico", desc:"Rectangle tool."},
+      {x:873,y:0,w:36,h:39, idc:"IDC_DRAWCIRC", icon:"cercle.ico", desc:"Circle/ellipse tool."},
+      {x:909,y:0,w:36,h:39, idc:"IDC_FILL", icon:"magicwand.cur", desc:"Magic-wand/fill tool."},
+      {x:315,y:0,w:36,h:39, idc:"IDC_UNDO", icon:"undo.ico", desc:"Undo the last sprite/color edit."},
+      {x:351,y:0,w:36,h:39, idc:"IDC_REDO", icon:"redo.ico", desc:"Redo the last undone edit."},
+      {x:1017,y:29,w:36,h:39, idc:"IDC_ADDTOFRAME", icon:"addsprfr.ico", desc:"Add the selected sprite(s) to the current frame's detection list (uses any frame selection box as the bounding box)."},
+      {x:1116,y:59,w:36,h:39, idc:"IDC_DELDETSPR", icon:"deldetspr.ico", desc:"Clear (deactivate) the currently chosen detection zone."},
+      {x:1206,y:29,w:36,h:39, idc:"IDC_TOFRAME", icon:"sprtoframe.ico", desc:"Jump the Main window to this sprite's original source frame."},
+      {x:414,y:49,w:45,h:49, idc:"IDC_ZOOM2X", icon:"zoom2x.ico / zoom2xon.ico", desc:"Toggle a 2x zoomed sprite canvas; also enables Numpad panning."},
+      {x:1494,y:0,w:54,h:20, idc:"IDC_COLTODYNA", icon:"coltodyna.ico", desc:"Copy the drawing palette into the selected dynamic color set."},
+      {x:1440,y:0,w:54,h:20, idc:"IDC_DYNATOCOL", icon:"dynatocol.ico", desc:"Copy the dynamic color set back into the drawing palette."},
+      {x:1404,y:59,w:36,h:39, idc:"IDC_IDENT", icon:"SpotOn.ico / SpotOff.ico", desc:"Toggle a highlight overlay showing exactly which pixels belong to the selected dynamic color set."},
+    ],
+    regions: [
+      {x:630,y:10,w:108,h:78, tag:"IDC_COL1–16", desc:"16 owner-drawn drawing-palette swatches — click to open the color picker for that slot (active color outlined red)."},
+      {x:1440,y:20,w:108,h:78, tag:"IDC_DYNACOL1–16", desc:"16 swatches for the sprite's selected dynamic color set."},
+    ]
+  },
+
+  "images": {
+    dw: "dw-images", legend: "legend-images", imgW: 1415, imgH: 826,
+    items: [
+      {x:9,y:10,w:36,h:39, idc:"IDC_BROWSEIMAGE", icon:"loadimage.ico", desc:"Browse for an image (jpg/png/bmp) or video (avi/mpg/mp4/mov) file to become the new source picture."},
+      {x:9,y:59,w:36,h:39, idc:"IDC_CBPASTE", icon:"clipimage.ico", desc:"Paste the clipboard picture in as the new source image, discarding any previous one. Also Ctrl+V."},
+      {x:72,y:68,w:36,h:39, idc:"IDC_COPY", icon:"copy.ico", desc:"Copy the cropped/zoomed selection into the destination frame(s) or background. Steps through video frames automatically for multi-frame ranges. Also Ctrl+C."},
+      {x:270,y:59,w:36,h:39, idc:"IDC_ZOOMIN", icon:"downscale.ico", desc:"Zoom in on the source image (shrinks the crop rectangle) — same as scrolling up."},
+      {x:270,y:10,w:36,h:39, idc:"IDC_ZOOMOUT", icon:"upscale.ico", desc:"Zoom out from the source image (grows the crop rectangle) — same as scrolling down."},
+    ]
+  },
+
+  "backgrounds": {
+    dw: "dw-backgrounds", legend: "legend-backgrounds", imgW: 1508, imgH: 899,
+    items: [
+      {x:11,y:36,w:42,h:48, idc:"IDC_IMPORT", icon:"import.ico", desc:"Create a brand-new background from the frame/palette/rotation settings currently shown in the main editor."},
+      {x:63,y:72,w:42,h:48, idc:"IDC_REIMPORT", icon:"reimport.ico", desc:"Overwrite the selected background with the displayed frame's data (prompts for extra-resolution if needed)."},
+      {x:63,y:12,w:42,h:48, idc:"IDC_EXPORT", icon:"export.ico", desc:"Copy the selected background back onto the displayed frame, replacing its drawn content."},
+      {x:189,y:36,w:42,h:48, idc:"IDC_DELBG", icon:"delBG.ico", desc:"Permanently remove the selected background from the ROM (confirms first)."},
+      {x:137,y:36,w:42,h:48, idc:"IDC_SETBG", icon:"setBG.ico", desc:"Assign the selected background to every frame in the current multi-frame selection."},
+      {x:263,y:24,w:42,h:48, idc:"IDC_UNDO", icon:"undo.ico", desc:"Undo the last edit anywhere in the project — the same shared undo history as the other windows."},
+      {x:305,y:24,w:42,h:48, idc:"IDC_REDO", icon:"redo.ico", desc:"Redo the last undone edit."},
+    ]
+  },
+};
+
+function render(win){
+  const dw = document.getElementById(win.dw);
+  const legend = document.getElementById(win.legend);
+  const all = (win.items || []).map((it,i) => ({...it, n:i+1}));
+
+  // regions (drawn behind pins)
+  (win.regions || []).forEach(r => {
+    const el = document.createElement('div');
+    el.className = 'region';
+    el.style.left = (r.x / win.imgW * 100) + '%';
+    el.style.top = (r.y / win.imgH * 100) + '%';
+    el.style.width = (r.w / win.imgW * 100) + '%';
+    el.style.height = (r.h / win.imgH * 100) + '%';
+    const tag = document.createElement('span');
+    tag.className = 'region-tag';
+    tag.textContent = r.tag;
+    el.appendChild(tag);
+    dw.appendChild(el);
+
+    const card = document.createElement('div');
+    card.className = 'legend-card';
+    card.innerHTML = `<div class="num">✳</div><div class="body"><div class="name-row"><span class="idc">${r.tag}</span></div><div class="desc">${r.desc}</div></div>`;
+    legend.appendChild(card);
+  });
+
+  all.forEach(it => {
+    const cx = (it.x + it.w/2) / win.imgW * 100;
+    const cy = (it.y + it.h/2) / win.imgH * 100;
+
+    const pin = document.createElement('div');
+    pin.className = 'pin';
+    pin.style.left = cx + '%';
+    pin.style.top = cy + '%';
+    pin.textContent = it.n;
+    pin.dataset.n = it.n;
+    dw.appendChild(pin);
+
+    const card = document.createElement('div');
+    card.className = 'legend-card';
+    card.dataset.n = it.n;
+    card.innerHTML = `<div class="num">${it.n}</div><div class="body">
+        <div class="name-row"><span class="idc">${it.idc}</span><span class="icon-file">${it.icon}</span></div>
+        <div class="desc">${it.desc}</div></div>`;
+    legend.appendChild(card);
+
+    function on(){ pin.classList.add('hot'); card.classList.add('hot'); }
+    function off(){ pin.classList.remove('hot'); card.classList.remove('hot'); }
+    pin.addEventListener('mouseenter', on);
+    pin.addEventListener('mouseleave', off);
+    card.addEventListener('mouseenter', on);
+    card.addEventListener('mouseleave', off);
+    pin.addEventListener('click', () => card.scrollIntoView({behavior:'smooth', block:'center'}));
+    card.addEventListener('click', () => pin.scrollIntoView({behavior:'smooth', block:'center'}));
+  });
+}
+
+Object.values(WINDOWS).forEach(render);
+</script>
