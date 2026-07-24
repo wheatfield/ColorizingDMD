@@ -59,6 +59,7 @@ static TCHAR szWindowClass3[] = _T("Image");
 #define IMAGE_MASK_OPACITY 200
 #define IMAGE_ZOOM_TEXMUL 4
 #define MUL_SIZE_GIF 5
+#define MUL_SIZE_DOTLESS_GIF 8 // scale factor for the Ctrl+click dotless single-frame GIF export (no dot-overlay, so no rounding/grid gap to budget for)
 
 HINSTANCE hInst;                                
 HWND hWnd = NULL, hwTB = NULL, hwTB2 = NULL, hwTB3 = NULL, hwTB4 = NULL;
@@ -7976,6 +7977,28 @@ void DrawImagePix(UINT8* pimage, UINT16* protation, UINT pixnb, UINT width, UINT
 
 }
 
+/// <summary>
+/// Add a point to the image frame as a solid block, edge to edge, no rounded corners and no grid gap
+/// (the dotless counterpart to DrawImagePix, used for photo-style full-resolution exports)
+/// </summary>
+/// <param name="pimage">pointer to the image frame</param>
+/// <param name="pixnb">position of the pixel (offset from the top left)</param>
+/// <param name="pcol">color RGB565</param>
+/// <param name="sizepix">size of a point in pixels</param>
+void DrawImagePixSolid(UINT8* pimage, UINT pixnb, UINT width, UINT16 pcol, UINT sizepix)
+{
+    UINT8* pPix = &pimage[((pixnb / width) * sizepix * width * sizepix + (pixnb % width) * sizepix) * 3];
+    UINT8 rgb[3];
+    rgb565_to_rgb888(pcol, rgb);
+    for (UINT ti = 0; ti < sizepix; ti++)
+    {
+        for (UINT tj = 0; tj < sizepix; tj++)
+        {
+            memcpy(&pPix[(tj * sizepix * width + ti) * 3], rgb, 3);
+        }
+    }
+}
+
 #define GIF_FRAME_SEPARATION 15
 bool CreateGIF(char* GIFname, UINT8* pimages, UINT8* pimagesX, UINT16* protationm,UINT16* protationmX, UINT8* poimages, unsigned int* pdurations, UINT16* pcrotations, UINT16* pcrotationsX, int nimages, bool isextra)
 {
@@ -7998,6 +8021,10 @@ bool CreateGIF(char* GIFname, UINT8* pimages, UINT8* pimagesX, UINT16* protation
     }
     UINT8* pGIF = (UINT8*)malloc(width * height * 3);
     if (!pGIF) return false;
+    // The GIF_FRAME_SEPARATION gap rows (and any side letterbox padding when isextra widths differ)
+    // are never written by the per-frame memcpy's below, so they must be cleared explicitly to stay
+    // black - previously this relied on the allocator handing back a freshly zeroed page.
+    memset(pGIF, 0, (size_t)width * height * 3);
     GifskiSettings gifset;
     gifset.quality = 100;
     gifset.height = height;
@@ -8440,6 +8467,102 @@ void SaveAnimatedGif(void)
     free(pimagesX);
     if (poimages) free(poimages);
     free(pdurations);
+}
+
+/// <summary>
+/// Ctrl+click variant of the Save Anim. GIF button: exports just the currently displayed frame (acFrame),
+/// at MUL_SIZE_DOTLESS_GIF times its native (non-extra) resolution, with no dot-overlay grid.
+/// Reuses the exact same per-pixel color priority as SaveAnimatedGif's plain click (background / static /
+/// dynamic colorization) so an uncolored frame falls back to its plain original look exactly like it does today -
+/// there is no separate "colored vs non-colored" branch, the outcome just falls out of the same active color data.
+/// </summary>
+void SaveDotlessFrameGif(void)
+{
+    if (MycRom.name[0] == 0) return;
+    UINT ti = acFrame;
+    UINT width = MycRom.fWidth;
+    UINT height = MycRom.fHeight;
+    UINT16 BGID = MycRom.BackgroundID[ti];
+
+    int fullWidth = width * MUL_SIZE_DOTLESS_GIF;
+    int fullHeight = height * MUL_SIZE_DOTLESS_GIF;
+    UINT8* pimage = (UINT8*)malloc((size_t)fullWidth * fullHeight * 3);
+    if (!pimage)
+    {
+        MessageBoxA(hWnd, "Could not get memory to create image from frame", "Failed", MB_OK);
+        return;
+    }
+    memset(pimage, 0, (size_t)fullWidth * fullHeight * 3);
+
+    for (UINT tl = 0; tl < height; tl++)
+    {
+        for (UINT tk = 0; tk < width; tk++)
+        {
+            UINT tj = tl * width + tk;
+            UINT16 pcol;
+            if ((BGID < MycRom.nBackgrounds) && (MycRP.oFrames[ti * width * height + tj] == 0) &&
+                (MycRom.BackgroundMask[ti * width * height + tj] > 0)) // background colorization
+            {
+                pcol = MycRom.BackgroundFrames[BGID * width * height + tj];
+            }
+            else if (MycRom.DynaMasks[ti * width * height + tj] == 255) // static colorization
+            {
+                pcol = MycRom.cFrames[ti * width * height + tj];
+            }
+            else // dynamic colorization (or, if never touched, this just reproduces the original grayscale look)
+            {
+                pcol = MycRom.Dyna4Cols[ti * MAX_DYNA_SETS_PER_FRAMEN * MycRom.noColors + MycRom.DynaMasks[ti * width * height + tj] * MycRom.noColors + MycRP.oFrames[ti * width * height + tj]];
+            }
+            DrawImagePixSolid(pimage, tj, width, pcol, MUL_SIZE_DOTLESS_GIF);
+        }
+    }
+
+    char szFile[260];
+    strcpy_s(szFile, 260, Dir_GIFs);
+    strcat_s(szFile, 260, "*.gif");
+    OPENFILENAMEA ofn;
+    ZeroMemory(&ofn, sizeof(ofn));
+    ofn.lStructSize = sizeof(ofn);
+    ofn.lpstrTitle = "Saving Dotless GIF...";
+    ofn.hwndOwner = hWnd;
+    ofn.lpstrFile = szFile;
+    ofn.lpstrFile[0] = '\0';
+    ofn.nMaxFile = sizeof(szFile);
+    ofn.lpstrFilter = "Image (.gif)\0*.GIF\0";
+    ofn.nFilterIndex = 1;
+    ofn.lpstrInitialDir = Dir_GIFs;
+    ofn.Flags = OFN_EXPLORER | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT;
+
+    if (GetSaveFileNameA(&ofn) == TRUE)
+    {
+        strcpy_s(Dir_GIFs, 260, ofn.lpstrFile);
+        int i = (int)strlen(Dir_GIFs) - 1;
+        while ((i > 0) && (Dir_GIFs[i] != '\\')) i--;
+        Dir_GIFs[i + 1] = 0;
+        SavePaths();
+    }
+    else
+    {
+        cprintf(true, "The dotless GIF file was not saved");
+        free(pimage);
+        return;
+    }
+    size_t sln = strlen(ofn.lpstrFile);
+    if (((ofn.lpstrFile[sln - 1] != 'f') && (ofn.lpstrFile[sln - 1] != 'F')) || ((ofn.lpstrFile[sln - 2] != 'i') && (ofn.lpstrFile[sln - 2] != 'I')) || ((ofn.lpstrFile[sln - 3] != 'g') && (ofn.lpstrFile[sln - 3] != 'G')) || (ofn.lpstrFile[sln - 4] != '.'))
+        strcat_s(ofn.lpstrFile, MAX_PATH, ".gif");
+
+    GifskiSettings gifset;
+    gifset.quality = 100;
+    gifset.width = fullWidth;
+    gifset.height = fullHeight;
+    gifset.repeat = 0;
+    gifset.fast = false;
+    gifski* g = gifski_new2(&gifset);
+    gifski_set_file_output2(g, ofn.lpstrFile);
+    gifski_add_frame_rgb2(g, 0, fullWidth, fullWidth * 3, fullHeight, pimage, (double)MycRP.FrameDuration[ti] / 1000.0);
+    gifski_finish2(g);
+
+    free(pimage);
 }
 
 /// <summary>
@@ -16719,8 +16842,10 @@ INT_PTR CALLBACK Toolbar_Proc(HWND hDlg, UINT message, WPARAM wParam, LPARAM lPa
                 }
                 case IDC_GENAGIF:
                 {
-                    // generate an animated GIF from several frames
-                    SaveAnimatedGif();
+                    // Ctrl+click: export just the current frame, dotless, at 8x native resolution
+                    if (GetKeyState(VK_CONTROL) & 0x8000) SaveDotlessFrameGif();
+                    // plain click / Shift-click: generate an animated GIF from several frames (dotted, 5x, with optional HD append and stacked original)
+                    else SaveAnimatedGif();
                     return TRUE;
                 }
                 case IDC_FRAMETEST:
