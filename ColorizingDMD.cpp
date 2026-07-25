@@ -9708,7 +9708,8 @@ void Draw_Sprite(float zoom, unsigned int ofx, unsigned int ofy)
         UINT acdetspr = (UINT)SendMessage(GetDlgItem(hwTB2, IDC_DETSPR), CB_GETCURSEL, 0, 0);
         UINT16* psda = &MycRom.SpriteDetAreas[acSprite * 4 * MAX_SPRITE_DETECT_AREAS + acdetspr * 4];
         glColor4ub(255, 255, 255, 255);
-        if ((*psda) != 0xffff)
+        if ((*psda) != 0xffff && psda[0] < MAX_SPRITE_WIDTH && psda[1] < MAX_SPRITE_HEIGHT &&
+            psda[2] <= MAX_SPRITE_WIDTH - psda[0] && psda[3] <= MAX_SPRITE_HEIGHT - psda[1])
         {
             for (UINT16 tj = psda[1]; tj < psda[1] + psda[3]; tj++)
             {
@@ -10813,6 +10814,10 @@ bool Set_Detection_Dwords(void)
             memset(DwNum, 0, sizeof(UINT16) * MAX_SPRITE_WIDTH * MAX_SPRITE_HEIGHT); // initialize the number of occurrences to 0
             UINT16* pdetarea = &MycRom.SpriteDetAreas[tm * 4 * MAX_SPRITE_DETECT_AREAS + tl * 4]; // detection area checked
             if (pdetarea[0] == 0xffff) continue; // this detection area is not used
+            if (pdetarea[0] >= MAX_SPRITE_WIDTH || pdetarea[1] >= MAX_SPRITE_HEIGHT ||
+                pdetarea[2] < 4 || pdetarea[3] < 1 ||
+                pdetarea[2] > MAX_SPRITE_WIDTH - pdetarea[0] || pdetarea[3] > MAX_SPRITE_HEIGHT - pdetarea[1])
+                continue; // corrupted/out-of-range detection area - position+size must fit inside the sprite buffer
             UINT8* pspro = &MycRom.SpriteOriginal[tm * MAX_SPRITE_WIDTH * MAX_SPRITE_HEIGHT + pdetarea[1] * MAX_SPRITE_WIDTH + pdetarea[0]];
             for (UINT16 tj = 0; tj < pdetarea[3]; tj++)
             {
