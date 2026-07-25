@@ -4851,6 +4851,39 @@ bool isFrameSelected2(UINT noFr)   // return -1 if the frame is not selected, th
 
 HBITMAP hMultiBitmapF = NULL, hMultiBitmapS = NULL;
 /// <summary>
+/// Stretch a loaded bitmap to exactly fill the given button's current client rect. BS_BITMAP
+/// buttons don't scale their image to fit on their own, so a bitmap whose native pixel size
+/// doesn't match the button's (DPI-scaled) size would otherwise overflow it.
+/// </summary>
+HBITMAP ScaleBitmapToButtonSize(HBITMAP hSrc, HWND hButton)
+{
+    if (!hSrc) return NULL;
+    RECT rc;
+    GetClientRect(hButton, &rc);
+    int w = rc.right - rc.left;
+    int h = rc.bottom - rc.top;
+    if (w <= 0 || h <= 0) return NULL;
+
+    HDC hdcScreen = GetDC(NULL);
+    HDC hdcSrc = CreateCompatibleDC(hdcScreen);
+    HDC hdcDst = CreateCompatibleDC(hdcScreen);
+    HBITMAP hDst = CreateCompatibleBitmap(hdcScreen, w, h);
+    HBITMAP hOldSrc = (HBITMAP)SelectObject(hdcSrc, hSrc);
+    HBITMAP hOldDst = (HBITMAP)SelectObject(hdcDst, hDst);
+
+    BITMAP bm;
+    GetObject(hSrc, sizeof(bm), &bm);
+    SetStretchBltMode(hdcDst, HALFTONE);
+    StretchBlt(hdcDst, 0, 0, w, h, hdcSrc, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
+
+    SelectObject(hdcSrc, hOldSrc);
+    SelectObject(hdcDst, hOldDst);
+    DeleteDC(hdcSrc);
+    DeleteDC(hdcDst);
+    ReleaseDC(NULL, hdcScreen);
+    return hDst;
+}
+/// <summary>
 /// Display a warning if we have selected multiple frames
 /// </summary>
 void SetMultiWarningF()
@@ -4861,7 +4894,9 @@ void SetMultiWarningF()
     PathRemoveFileSpecA(path);
     if (nSelFrames > 1) strcat_s(path, MAX_PATH, "\\icons\\MultiSelection.bmp");
     else strcat_s(path, MAX_PATH, "\\icons\\SingleSelection.bmp");
-    hMultiBitmapF = (HBITMAP)LoadImageA(NULL, path, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE);
+    HBITMAP hLoaded = (HBITMAP)LoadImageA(NULL, path, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE);
+    hMultiBitmapF = ScaleBitmapToButtonSize(hLoaded, GetDlgItem(hwTB, IDC_MULTIF));
+    if (hLoaded) DeleteObject(hLoaded);
     SendMessageW(GetDlgItem(hwTB, IDC_MULTIF), BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)hMultiBitmapF);
 }
 /// <summary>
@@ -4875,7 +4910,9 @@ void SetMultiWarningS()
     PathRemoveFileSpecA(path);
     if (nSelSprites > 1) strcat_s(path, MAX_PATH, "\\icons\\MultiSelection.bmp");
     else strcat_s(path, MAX_PATH, "\\icons\\SingleSelection.bmp");
-    hMultiBitmapS = (HBITMAP)LoadImageA(NULL, path, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE);
+    HBITMAP hLoaded = (HBITMAP)LoadImageA(NULL, path, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE);
+    hMultiBitmapS = ScaleBitmapToButtonSize(hLoaded, GetDlgItem(hwTB2, IDC_MULTIF));
+    if (hLoaded) DeleteObject(hLoaded);
     SendMessageW(GetDlgItem(hwTB2, IDC_MULTIF), BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)hMultiBitmapS);
 }
 /// <summary>
