@@ -118,7 +118,8 @@
       <StackReserveSize>3000000</StackReserveSize>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /y "$(ProjectDir)textures\*.*" "$(OutDir)textures\"</Command>
+      <Command>xcopy /y "$(ProjectDir)textures\*.*" "$(OutDir)textures\"
+xcopy /y "$(ProjectDir)icons\*.*" "$(OutDir)icons\"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -143,7 +144,8 @@
       <StackReserveSize>3000000</StackReserveSize>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /y "$(ProjectDir)textures\*.*" "$(OutDir)textures\"</Command>
+      <Command>xcopy /y "$(ProjectDir)textures\*.*" "$(OutDir)textures\"
+xcopy /y "$(ProjectDir)icons\*.*" "$(OutDir)icons\"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
